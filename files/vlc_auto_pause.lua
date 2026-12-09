@@ -3,7 +3,7 @@
   VLC Auto-Pause Analyzer
   File:        vlc_auto_pause.lua
   Target:      VLC media player 3.0.x (Lua 5.1 runtime)
-  Version:     2.0.0
+  Version:     2.1.0
   License:     MIT (see LICENSE) - SPDX-License-Identifier: MIT
 ================================================================================
 
@@ -38,6 +38,10 @@
 
   BEHAVIOUR
   - Pauses at 01:00, 02:00, 03:00 ... of the media timeline (align_to_grid).
+  - Splits: in a playlist entry with a start-time (made by the Video Splits
+    extension, vlc_splits.lua) the count starts at the split start, so a
+    split from 12:30 pauses at 13:30, 14:30 ... and the OSD shows the time
+    into the split.
     Set align_to_grid = false for "60 s after wherever playback resumed".
   - Space resumes; the next target is already one interval ahead, so it
     never re-pauses on the same mark.
@@ -186,15 +190,42 @@ local function tracker_reset()
     T.guard_until = 0     -- wall clock before which no pause is issued (us)
     T.raw_t       = nil   -- last distinct value of the input "time" variable (s)
     T.raw_wall    = nil   -- wall clock when that value was first seen (us)
+    T.base        = 0     -- split start (s): the item's start-time option, else 0
 end
 tracker_reset()
 
+-- Marks are counted from the split start, so a split made at 12:30 (Video
+-- Splits extension, or any playlist entry with :start-time=750) pauses at
+-- 13:30, 14:30 ... A position before the split start counts as the start:
+-- VLC's first reading of a split is often a few ms early (19.99 for 20.00).
 local function next_target(t)
-    local n = CONFIG.interval_sec
+    local n, base = CONFIG.interval_sec, T.base
+    local from = math.max(t, base)
     if CONFIG.align_to_grid then
-        return (math.floor(t / n) + 1) * n
+        return base + (math.floor((from - base) / n) + 1) * n
     end
-    return t + n
+    return from + n
+end
+
+local function split_start(input)
+    local ok, v = pcall(vlc.var.get, input, "start-time")
+    if ok and type(v) == "number" and v > 0 then return v end
+    return 0
+end
+
+-- "13:30.150" for a whole video, "13:30.150 (split +01:00.150)" in a split.
+local function where(t)
+    if T.base > 0 then
+        return string.format("%s (split +%s)", fmt_time(t), fmt_time(t - T.base))
+    end
+    return fmt_time(t)
+end
+
+local function where_mark(m)
+    if T.base > 0 then
+        return string.format("%s (split +%s)", fmt_mark(m), fmt_mark(m - T.base))
+    end
+    return fmt_mark(m)
 end
 
 -- VLC 3.x: "time" is an integer in microseconds.
@@ -244,7 +275,8 @@ local function tick()
 
     local now  = now_us()
     local rate = media_rate(input)
-    local item = current_item_key()
+    local base = split_start(input)
+    local item = current_item_key() .. "|" .. base
 
     -- VLC 3.x refreshes "time" only about every 250 ms and NOT when playback
     -- pauses. Pausing on an extrapolated estimate would leave VLC's own time
@@ -260,9 +292,13 @@ local function tick()
     -- New input, first sample, or just switched on: arm without pausing.
     if T.last_t == nil or item ~= T.item then
         T.item        = item
+        T.base        = base
         T.target      = next_target(t)
         T.last_t, T.last_wall, T.last_status = t, now, status
-        log(string.format("armed at %s, next pause %s", fmt_time(t), fmt_mark(T.target)))
+        if base > 0 then
+            log(string.format("split starting at %s: counting from there", fmt_time(base)))
+        end
+        log(string.format("armed at %s, next pause %s", where(t), where_mark(T.target)))
         return idle_us
     end
 
@@ -280,7 +316,7 @@ local function tick()
     if jumped then
         T.target = next_target(t)
         log(string.format("seek %s -> %s, next pause %s",
-            fmt_time(T.last_t), fmt_time(t), fmt_mark(T.target)))
+            fmt_time(T.last_t), where(t), where_mark(T.target)))
 
     elseif status ~= "playing" then
         -- Frame-stepping (E) across a mark while paused must not cause a
@@ -296,9 +332,13 @@ local function tick()
             T.guard_until = now + math.floor(CONFIG.resume_guard_sec * 1000000)
             local mark = T.target
             T.target = next_target(t)
-            osd(string.format("Auto-pause  %s  -  Space to resume", fmt_time(t)))
+            if T.base > 0 then
+                osd(string.format("Auto-pause  %s into split  -  Space to resume", fmt_time(t - T.base)))
+            else
+                osd(string.format("Auto-pause  %s  -  Space to resume", fmt_time(t)))
+            end
             log(string.format("paused at %s (mark %s), next pause %s",
-                fmt_time(t), fmt_mark(mark), fmt_mark(T.target)))
+                where(t), where_mark(mark), where_mark(T.target)))
             status = "paused"
         end
     end
@@ -327,7 +367,7 @@ end
 function descriptor()
     return {
         title        = "Auto-Pause Analyzer (60s)",
-        version      = "2.0.0",
+        version      = "2.1.0",
         shortdesc    = "Auto-Pause Analyzer (60s)",
         description  = "Pauses playback every 60 seconds of media time for frame "
                     .. "analysis. Space resumes. Needs the companion lua/intf engine "

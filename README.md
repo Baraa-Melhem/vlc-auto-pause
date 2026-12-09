@@ -28,7 +28,8 @@ recordings minute by minute.
    If Windows asks whether to run it, click **Run** (or **More info > Run anyway**).
 
 The installer copies `vlc_auto_pause.lua` into
-`%APPDATA%\vlc\lua\intf` and `%APPDATA%\vlc\lua\extensions`, and enables
+`%APPDATA%\vlc\lua\intf` and `%APPDATA%\vlc\lua\extensions`, copies
+`vlc_splits.lua` into `%APPDATA%\vlc\lua\extensions`, and enables
 VLC's Lua interface in `%APPDATA%\vlc\vlcrc`. Your original settings file is
 backed up to `vlcrc.bak-autopause` first.
 
@@ -39,6 +40,28 @@ backed up to `vlcrc.bak-autopause` first.
 3. Playback pauses at every full minute. Press **Space** to continue.
 
 Click the menu item again to turn it off.
+
+## Video splits
+
+A **split** is a part of a video that plays as its own playlist entry, like a
+separate shorter video. The original file is not copied or changed. While a
+split plays, **auto-pause counts from the split's start**: a split from 12:30
+pauses at 13:30, 14:30 ...
+
+Click **View > Video Splits** once to switch it on; from then on that entry is
+a sub-menu:
+
+| Menu item | What it does |
+|---|---|
+| Mark split START here | Remembers the current position |
+| Mark split END here + open it | Creates the split from the mark to here and plays it |
+| New split from times... | Type a start and end, e.g. `12:30` and `25:00` |
+| Cut whole video into parts... | e.g. 15-minute parts; part 1 plays, the rest follow in order |
+| Save splits as playlist | Writes `<video> - splits.xspf` next to the video. Double-click it later to get the splits back |
+| Deactivate | Switches Video Splits off |
+
+The splits playlist refers to the video by file name, so keep the two files in
+the same folder (you can move or share the folder).
 
 ## Settings
 
@@ -59,7 +82,8 @@ the two VLC settings back the way they were.
 
 ## Manual install (macOS / Linux)
 
-Copy `files/vlc_auto_pause.lua` into both folders:
+Copy `files/vlc_auto_pause.lua` into both folders below, and
+`files/vlc_splits.lua` into the `extensions` folder:
 
 | OS | Folders |
 |---|---|

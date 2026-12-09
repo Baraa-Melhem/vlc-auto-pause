@@ -35,6 +35,26 @@ USE
   closed.
 
 
+VIDEO SPLITS
+------------
+A split is a part of a video that plays as its own entry, like a separate
+shorter video (the original file is not copied or changed). In a split,
+auto-pause counts from the split's START: a split from 12:30 pauses at
+13:30, 14:30 ...
+
+1. Click  View > Video Splits  once to switch it on.
+2. Open  View > Video Splits  again - it is now a menu:
+   - Mark split START here
+   - Mark split END here + open it    (creates the split and plays it)
+   - New split from times...          (type e.g. 12:30 and 25:00)
+   - Cut whole video into parts...    (e.g. 15-minute parts, in order)
+   - Save splits as playlist          ("<video> - splits.xspf" next to the
+                                       video; double-click it later to get
+                                       the splits back)
+   - Deactivate                       (switches Video Splits off)
+Keep the .xspf file in the same folder as the video.
+
+
 CHANGE THE INTERVAL
 -------------------
 Open  files\vlc_auto_pause.lua  in Notepad, change  interval_sec = 60  near
@@ -50,7 +70,8 @@ The installer also keeps a backup of your VLC settings next to them:
 
 MAC / LINUX (manual)
 --------------------
-Copy files/vlc_auto_pause.lua into BOTH folders:
+Copy files/vlc_auto_pause.lua into BOTH folders (and files/vlc_splits.lua
+into the extensions folder):
   Mac:   ~/Library/Application Support/org.videolan.vlc/lua/intf/
          ~/Library/Application Support/org.videolan.vlc/lua/extensions/
   Linux: ~/.local/share/vlc/lua/intf/  and  ~/.local/share/vlc/lua/extensions/

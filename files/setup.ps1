@@ -17,6 +17,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $ScriptName = "vlc_auto_pause.lua"
+$SplitsName = "vlc_splits.lua"          # extension only (lua\extensions)
 $VlcDir     = Join-Path $AppData "vlc"
 $LuaDirs    = @((Join-Path $VlcDir "lua\intf"), (Join-Path $VlcDir "lua\extensions"))
 $VlcRc      = Join-Path $VlcDir "vlcrc"
@@ -150,6 +151,8 @@ function Do-Install {
     $src = Join-Path $PackageDir "files\$ScriptName"
     if (-not (Test-Path $src)) { $src = Join-Path $PackageDir $ScriptName }
     if (-not (Test-Path $src)) { Fail "Cannot find $ScriptName next to the installer. Extract the whole zip first." }
+    $splitsSrc = Join-Path (Split-Path $src) $SplitsName
+    if (-not (Test-Path $splitsSrc)) { Fail "Cannot find $SplitsName next to the installer. Extract the whole zip first." }
 
     $exe = Find-Vlc
     if ($exe) {
@@ -172,7 +175,8 @@ function Do-Install {
         New-Item -ItemType Directory -Force -Path $d | Out-Null
         Copy-Item $src (Join-Path $d $ScriptName) -Force
     }
-    Ok "Copied the script into $VlcDir\lua\intf and \extensions"
+    Copy-Item $splitsSrc (Join-Path $VlcDir "lua\extensions\$SplitsName") -Force
+    Ok "Copied the scripts into $VlcDir\lua\intf and \extensions"
 
     if (Test-Path $VlcRc) {
         Backup-VlcRc
@@ -205,6 +209,8 @@ function Do-Install {
     Say "  2. Click  View > Auto-Pause Analyzer (60s)  (a tick means it is ON)."
     Say "  3. Playback pauses at 01:00, 02:00, 03:00 ... press SPACE to continue."
     Say "  Click the same menu item again to turn it off. It starts OFF each time VLC opens."
+    Say "  Splits: View > Video Splits, then open View > Video Splits again for its menu."
+    Say "  In a split, auto-pause counts from the split's start."
 }
 
 function Do-Uninstall {
@@ -217,6 +223,8 @@ function Do-Uninstall {
         $f = Join-Path $d $ScriptName
         if (Test-Path $f) { Remove-Item $f -Force }
     }
+    $f = Join-Path $VlcDir "lua\extensions\$SplitsName"
+    if (Test-Path $f) { Remove-Item $f -Force }
     Ok "Removed the script files"
 
     if (Test-Path $VlcRc) {
